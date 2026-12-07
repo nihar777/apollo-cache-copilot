@@ -217,6 +217,7 @@ export const PatchCacheInputSchema = z.object({
     .default(false)
     .describe(
       'All-or-nothing: snapshot the cache first and restore it if any operation errors, then stop. ' +
+        'A target that is not in the cache is reported as an `error` on that operation but is not a thrown failure, so it does not trigger the rollback. ' +
         'Default false keeps best-effort behavior (failed ops are recorded, the rest still run).',
     ),
   approved: z

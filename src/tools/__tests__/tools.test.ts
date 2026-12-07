@@ -600,4 +600,48 @@ describe('patchCache', () => {
 
     expect(output.results[0].error).toBe('entity not found: Ghost:9');
   });
+
+  it('reports ids that only exist on the object prototype as missing', () => {
+    const ids = ['constructor', 'toString', 'hasOwnProperty'];
+    const output = patchCache(restored(), {
+      operations: ids.map((id) => ({ type: 'evict', id })),
+    });
+
+    expect(output.results.map((r) => r.error)).toEqual(ids.map((id) => `entity not found: ${id}`));
+  });
+
+  it('does not flag an entity that exists only in an optimistic layer', () => {
+    const cache = restored();
+    cache.recordOptimisticTransaction((proxy) => {
+      proxy.writeFragment({
+        id: 'Temp:1',
+        fragment: gql`
+          fragment TempFields on Temp {
+            id
+          }
+        `,
+        data: { __typename: 'Temp', id: '1' },
+      });
+    }, 'optimistic-1');
+
+    const output = patchCache(cache, { dryRun: true, operations: [{ type: 'evict', id: 'Temp:1' }] });
+
+    expect(output.results[0].error).toBeUndefined();
+  });
+
+  it('atomic only rolls back on a thrown op, so a missing target stays a recorded error', () => {
+    const cache = restored();
+
+    const output = patchCache(cache, {
+      atomic: true,
+      operations: [
+        { type: 'evict', id: 'User:2' },
+        { type: 'evict', id: 'Ghost:9' },
+      ],
+    });
+
+    expect(output.results[0].changed).toBe(true);
+    expect(output.results[1].error).toBe('entity not found: Ghost:9');
+    expect(cache.extract()).not.toHaveProperty('User:2');
+  });
 });

@@ -299,7 +299,7 @@ thing.
 | `inspect_dangling_refs` | `cache`, optional `rootIds` / `includeUnreachable` / `includeNormalizationGaps` | Read-only. Returns `findings` + `stats`. |
 | `diagnose_cache_graph` | `cache` | Read-only. Runs the full graph. Returns `findings`, `proposedPatches`, `narration`. Plans only. |
 | `compare_query_to_cache` | `cache`, `query`, optional `variables` / `rootId` / `returnPartialData` | Read-only. Runs the query against the snapshot; returns `complete`, `misses` (with reason) and `satisfiedFields`. |
-| `patch_cache` | `cache`, `operations`, `gc`, `dryRun`, `atomic` | Restores the snapshot into a throwaway `InMemoryCache`, patches it, returns `results` + the re-extracted `cache`. `dryRun` validates only; it does not preview what would change. `atomic` rolls back the whole batch if any op throws (Apollo watchers already notified by earlier ops are not un-notified). |
+| `patch_cache` | `cache`, `operations`, `gc`, `dryRun`, `atomic` | Restores the snapshot into a throwaway `InMemoryCache`, patches it, returns `results` + the re-extracted `cache`. `dryRun` validates only; it does not preview what would change. `atomic` rolls back the whole batch if any op throws (Apollo watchers already notified by earlier ops are not un-notified). A `modify` or `evict` whose target is not in the cache is reported as `error: 'entity not found: <id>'` on that op, but it is not a throw, so it does not trigger the rollback. |
 
 `patch_cache` carries the snapshot because a stdio server has no live cache to
 hand the patcher — only JSON. Diff the returned `cache` against yours, or

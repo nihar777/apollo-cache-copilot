@@ -86,8 +86,11 @@ function applyOperation(cache: ApolloCache<any>, op: PatchOperation): boolean {
  * a full cache walk.
  */
 function missingEntityError(cache: ApolloCache<any>, op: PatchOperation): string | undefined {
-  const optimistic = op.type === 'modify' && !!op.optimistic;
-  return op.id in cache.extract(optimistic) ? undefined : `entity not found: ${op.id}`;
+  // `evict` runs against the optimistic layer as well; `modify` only when asked.
+  const optimistic = op.type === 'evict' || !!op.optimistic;
+  // Own-property check: `in` would also match inherited keys such as
+  // `constructor` or `toString`, hiding exactly the typo'd ids this reports.
+  return Object.hasOwn(cache.extract(optimistic), op.id) ? undefined : `entity not found: ${op.id}`;
 }
 
 // ---------------------------------------------------------------------------
