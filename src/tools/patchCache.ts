@@ -79,6 +79,20 @@ function applyOperation(cache: ApolloCache<any>, op: PatchOperation): boolean {
   });
 }
 
+/**
+ * Why an op that changed nothing did nothing, when the cause is a target that
+ * isn't in the cache — a typo'd or stale id otherwise looks like a harmless
+ * no-op. Only consulted after the fact (or in a dry run) because `extract` is
+ * a full cache walk.
+ */
+function missingEntityError(cache: ApolloCache<any>, op: PatchOperation): string | undefined {
+  // `evict` runs against the optimistic layer as well; `modify` only when asked.
+  const optimistic = op.type === 'evict' || !!op.optimistic;
+  // Own-property check: `in` would also match inherited keys such as
+  // `constructor` or `toString`, hiding exactly the typo'd ids this reports.
+  return Object.hasOwn(cache.extract(optimistic), op.id) ? undefined : `entity not found: ${op.id}`;
+}
+
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
@@ -98,7 +112,10 @@ export function patchCache(cache: ApolloCache<any>, input: unknown): PatchCacheO
   if (args.dryRun) {
     return {
       dryRun: true,
-      results: args.operations.map((operation) => ({ operation, changed: false })),
+      results: args.operations.map((operation) => {
+        const error = missingEntityError(cache, operation);
+        return error ? { operation, changed: false, error } : { operation, changed: false };
+      }),
       collected: [],
     };
   }
@@ -109,7 +126,9 @@ export function patchCache(cache: ApolloCache<any>, input: unknown): PatchCacheO
   const results: PatchResult[] = [];
   for (const operation of args.operations) {
     try {
-      results.push({ operation, changed: applyOperation(cache, operation) });
+      const changed = applyOperation(cache, operation);
+      const error = changed ? undefined : missingEntityError(cache, operation);
+      results.push(error ? { operation, changed, error } : { operation, changed });
     } catch (err) {
       results.push({ operation, changed: false, error: String(err) });
       if (snapshot !== undefined) {

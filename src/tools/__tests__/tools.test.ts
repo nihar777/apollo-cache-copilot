@@ -573,4 +573,75 @@ describe('patchCache', () => {
     expect(output.collected).toEqual([]);
     expect(cache.extract()).toEqual(before);
   });
+
+  it('records an error when modify/evict targets an entity that is not in the cache', () => {
+    const cache = restored();
+
+    const output = patchCache(cache, {
+      operations: [
+        { type: 'modify', id: 'Usr:2', fields: { avatar: { action: 'DELETE' } } },
+        { type: 'evict', id: 'Ghost:9' },
+        // Real entity, field absent: a legitimate no-op, no error.
+        { type: 'modify', id: 'User:2', fields: { nope: { action: 'DELETE' } } },
+      ],
+    });
+
+    expect(output.results.map((r) => r.changed)).toEqual([false, false, false]);
+    expect(output.results[0].error).toBe('entity not found: Usr:2');
+    expect(output.results[1].error).toBe('entity not found: Ghost:9');
+    expect(output.results[2].error).toBeUndefined();
+  });
+
+  it('flags a missing entity on a dry run too', () => {
+    const output = patchCache(restored(), {
+      dryRun: true,
+      operations: [{ type: 'evict', id: 'Ghost:9' }],
+    });
+
+    expect(output.results[0].error).toBe('entity not found: Ghost:9');
+  });
+
+  it('reports ids that only exist on the object prototype as missing', () => {
+    const ids = ['constructor', 'toString', 'hasOwnProperty'];
+    const output = patchCache(restored(), {
+      operations: ids.map((id) => ({ type: 'evict', id })),
+    });
+
+    expect(output.results.map((r) => r.error)).toEqual(ids.map((id) => `entity not found: ${id}`));
+  });
+
+  it('does not flag an entity that exists only in an optimistic layer', () => {
+    const cache = restored();
+    cache.recordOptimisticTransaction((proxy) => {
+      proxy.writeFragment({
+        id: 'Temp:1',
+        fragment: gql`
+          fragment TempFields on Temp {
+            id
+          }
+        `,
+        data: { __typename: 'Temp', id: '1' },
+      });
+    }, 'optimistic-1');
+
+    const output = patchCache(cache, { dryRun: true, operations: [{ type: 'evict', id: 'Temp:1' }] });
+
+    expect(output.results[0].error).toBeUndefined();
+  });
+
+  it('atomic only rolls back on a thrown op, so a missing target stays a recorded error', () => {
+    const cache = restored();
+
+    const output = patchCache(cache, {
+      atomic: true,
+      operations: [
+        { type: 'evict', id: 'User:2' },
+        { type: 'evict', id: 'Ghost:9' },
+      ],
+    });
+
+    expect(output.results[0].changed).toBe(true);
+    expect(output.results[1].error).toBe('entity not found: Ghost:9');
+    expect(cache.extract()).not.toHaveProperty('User:2');
+  });
 });
