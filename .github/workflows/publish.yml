@@ -14,8 +14,37 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A tag push and a Release for the same tag both trigger this workflow. The
+  # second run would fail on "cannot publish over the previously published
+  # versions", so it checks the registry first and skips instead.
+  check:
+    name: Already published?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check npm for this version
+        id: check
+        run: |
+          set -euo pipefail
+          name="$(node -p 'require("./package.json").name')"
+          ver="${GITHUB_REF_NAME#v}"
+          if npm view "$name@$ver" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$name@$ver is already on npm, skipping publish"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          fi
+
   publish:
     name: Publish to npm
+    needs: check
+    if: needs.check.outputs.published != 'true'
     runs-on: ubuntu-latest
 
     permissions:
