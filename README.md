@@ -1,5 +1,7 @@
 # apollo-cache-copilot
 
+[![npm version](https://img.shields.io/npm/v/apollo-cache-copilot?logo=npm&color=CB3837)](https://www.npmjs.com/package/apollo-cache-copilot)
+[![npm downloads](https://img.shields.io/npm/dm/apollo-cache-copilot?logo=npm&color=CB3837&label=downloads%2Fmonth)](https://www.npmjs.com/package/apollo-cache-copilot)
 [![CI](https://github.com/nihar777/apollo-cache-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/nihar777/apollo-cache-copilot/actions/workflows/ci.yml)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Tested with Vitest](https://img.shields.io/badge/tested%20with-vitest-6E9F18?logo=vitest&logoColor=white)](https://vitest.dev/)
@@ -184,6 +186,7 @@ const { dryRun, results, collected } = patchCache(client.cache, {
   ],
   gc: true,       // run cache.gc() once, after everything lands
   dryRun: false,  // true = validate only: nothing is applied and nothing is previewed
+  atomic: false,  // true = if any op throws, restore the pre-batch cache and stop (default: record the error, run the rest)
 });
 
 results.forEach((r) => console.log(r.changed, r.error ?? ''));
@@ -257,8 +260,24 @@ Entities: 4 | Refs: 3 | Dangling: 1 | Unreachable: 1
 
 A clean cache prints `✓ Cache is clean: no findings.`
 
+Add `--json` for machine-readable output: stdout is the raw `{ findings, stats }`
+result and nothing else (no banner, no telemetry), e.g.
+`apollo-copilot inspect snapshot.json --json | jq '.findings | length'`. Exit codes
+are the same in both modes, and it combines with `--fail-on-findings`.
+
 Exit codes: `0` success, `1` unexpected failure, `2` bad input (missing file,
-unreadable file, invalid JSON, unknown command).
+unreadable file, invalid JSON, unknown command), `3` findings reported (only with
+`--fail-on-findings`; without it findings still exit `0`). Use the flag to gate CI:
+`apollo-copilot inspect snapshot.json --fail-on-findings`.
+
+#### One real run: find, repair, verify
+
+![Real run: inspect finds 5 findings, cacheAgentGraph + patchCache apply 2 repairs, re-inspect shows dangling 0 and unreachable 0](https://raw.githubusercontent.com/nihar777/apollo-cache-copilot/main/docs/img/real-run.png)
+
+Output of the published 1.3.0 package on a demo snapshot with planted defects.
+The orphaned ref and the unreachable entity are repaired by `patchCache`. The
+inline objects with no `__typename` / `id` are reported but **not** repairable:
+they come from the query or fragment, not from cache corruption.
 
 ### `apollo-copilot mcp`
 
@@ -280,7 +299,7 @@ thing.
 | `inspect_dangling_refs` | `cache`, optional `rootIds` / `includeUnreachable` / `includeNormalizationGaps` | Read-only. Returns `findings` + `stats`. |
 | `diagnose_cache_graph` | `cache` | Read-only. Runs the full graph. Returns `findings`, `proposedPatches`, `narration`. Plans only. |
 | `compare_query_to_cache` | `cache`, `query`, optional `variables` / `rootId` / `returnPartialData` | Read-only. Runs the query against the snapshot; returns `complete`, `misses` (with reason) and `satisfiedFields`. |
-| `patch_cache` | `cache`, `operations`, `gc`, `dryRun` | Restores the snapshot into a throwaway `InMemoryCache`, patches it, returns `results` + the re-extracted `cache`. `dryRun` validates only; it does not preview what would change. |
+| `patch_cache` | `cache`, `operations`, `gc`, `dryRun`, `atomic` | Restores the snapshot into a throwaway `InMemoryCache`, patches it, returns `results` + the re-extracted `cache`. `dryRun` validates only; it does not preview what would change. `atomic` rolls back the whole batch if any op throws (Apollo watchers already notified by earlier ops are not un-notified). |
 
 `patch_cache` carries the snapshot because a stdio server has no live cache to
 hand the patcher — only JSON. Diff the returned `cache` against yours, or
@@ -427,6 +446,13 @@ repository, so none of the figures below is a claim about the current release.
 | 4 | Findings carrying an exact cache path | 100% |
 | 5 | Developer time from symptom to named root cause | < 5 min (vs. hours) |
 | 6 | Tokens sent to the model per diagnosis | < 10k — findings + subgraph, never the whole cache |
+
+## Feedback
+
+Using it? Tell us what you want built next — what worked, what was missing, what
+you'd pay in time to have. Run `apollo-copilot feedback`, or
+[open a feature request](https://github.com/nihar777/apollo-cache-copilot/issues/new?template=feature_request.yml).
+One line is enough.
 
 ## Contributing
 
