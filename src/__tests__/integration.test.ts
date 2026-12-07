@@ -130,6 +130,27 @@ describe('integration: CLI entry points', () => {
     rmSync(dir, { recursive: true });
   });
 
+  it('inspect telemetry entities= matches the Entities: figure, not the findings count', () => {
+    const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
+    const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));
+    const file = join(dir, 'two-entities.json');
+    // Two entities, no findings: the two counts differ, so mixing them up shows.
+    writeFileSync(
+      file,
+      JSON.stringify({
+        ROOT_QUERY: { __typename: 'Query', me: { __ref: 'User:1' } },
+        'User:1': { __typename: 'User', id: '1' },
+      }),
+    );
+
+    const out = spawnSync('node', [bin, 'inspect', file]).stdout.toString();
+
+    expect(out).toContain('Entities: 2');
+    expect(out).toContain(' entities=2');
+    expect(out).not.toContain(' entities=0');
+    rmSync(dir, { recursive: true });
+  });
+
   it('inspect --json prints only the raw { findings, stats } as valid JSON', () => {
     const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
     const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));

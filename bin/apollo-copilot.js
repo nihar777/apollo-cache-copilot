@@ -187,7 +187,7 @@ async function main() {
       const result = tracer.measure(
         'inspectDanglingRefs',
         () => runInspectDanglingRefs({ cache, includeIdentityRisk: true }),
-        { entityCount: (r) => r.findings.length },
+        { entityCount: (r) => r.stats.entityCount },
       );
       if (json) {
         // Raw tool result only: no banner, no telemetry, so stdout parses as JSON.
