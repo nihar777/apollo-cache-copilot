@@ -462,10 +462,8 @@ covers setup, the seven invariants in this codebase that break *silently*
 only `messages` accumulates in the graph state), and the seven-step checklist
 for adding a new defect kind.
 
-One open starter, small and live in the tree today:
-
-- **The CLI prints a `DANGLING_REF` branch that never fires** —
-  `bin/apollo-copilot.js:71` lists a kind `FindingKindSchema` never emits.
+Small, scoped issues are labelled `good first issue`; none are open right now,
+so check the issue list or comment on one before starting.
 
 Bug reports need a minimal `cache.extract()` snapshot; the
 [issue form](.github/ISSUE_TEMPLATE/bug_report.yml) asks for one, because with a

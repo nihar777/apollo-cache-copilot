@@ -151,13 +151,8 @@ cell is a real failure; `fail-fast` is off so you see all of them at once.
 
 ## Good first issues
 
-One real one, small and currently in the tree:
-
-**The CLI prints a `DANGLING_REF` branch that never fires.**
-`bin/apollo-copilot.js:71` lists `DANGLING_REF` in its `kinds` array and icon
-map, but `FindingKindSchema` never emits that kind — the analyzer reports
-`ORPHANED_REF`. Either remove the dead branch, or decide the two are distinct
-and follow the seven-step checklist above.
+Small, scoped issues are labelled `good first issue`. None are open right now,
+so check the issue list.
 
 Comment on an issue before starting something larger, so two people don't build
 the same thing.

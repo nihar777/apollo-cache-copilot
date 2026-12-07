@@ -104,6 +104,9 @@ describe('integration: CLI entry points', () => {
     const listedKinds = [...kinds.matchAll(/'([A-Z_]+)'/g)].map((match) => match[1]).sort();
     const iconKinds = [...icons.matchAll(/'([A-Z_]+)'/g)].map((match) => match[1]).sort();
 
+    // A parse miss must not look like an empty mapping: fail loudly if the regexes stop matching.
+    expect(kinds).not.toBe('');
+    expect(icons).not.toBe('');
     expect(listedKinds).toEqual(expectedKinds);
     expect(iconKinds).toEqual(expectedKinds);
   });
