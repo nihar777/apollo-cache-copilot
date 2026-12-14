@@ -1,0 +1,4 @@
+{
+  "ROOT_QUERY": { "__typename": "Query", "post": { "__ref": "Post:1" } },
+  "Post:1": { "__typename": "Post", "id": "1" }
+}

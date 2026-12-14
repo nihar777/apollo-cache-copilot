@@ -1,0 +1,39 @@
+name: Apollo Cache Copilot
+description: Fail a workflow when an Apollo cache.extract() snapshot has defects (dangling refs, missing keys).
+author: nihar777
+
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  snapshot:
+    description: Path to a JSON file holding the output of cache.extract().
+    required: true
+  package:
+    description: npm package spec to run. Pin a version for reproducible CI, or pass a path to test a local build.
+    required: false
+    default: apollo-cache-copilot@latest
+  embedded-types:
+    description: Comma-separated __typename values that are intentionally un-keyed (passed to --embedded-types). Needs a package version whose CLI supports the flag; apollo-cache-copilot 1.5.0 does not and silently ignores it.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Inspect cache snapshot
+      shell: bash
+      # Inputs go through env, never interpolated into the script, so a
+      # crafted path cannot inject shell.
+      env:
+        ACC_SNAPSHOT: ${{ inputs.snapshot }}
+        ACC_PACKAGE: ${{ inputs.package }}
+        ACC_EMBEDDED: ${{ inputs.embedded-types }}
+      run: |
+        set -euo pipefail
+        args=(inspect "$ACC_SNAPSHOT" --fail-on-findings)
+        if [ -n "$ACC_EMBEDDED" ]; then args+=("--embedded-types=$ACC_EMBEDDED"); fi
+        # `-p` + the bin name: the package ships two bins and none is named
+        # like the package, so a bare `npx <package>` cannot choose one.
+        npx --yes -p "$ACC_PACKAGE" apollo-copilot "${args[@]}"

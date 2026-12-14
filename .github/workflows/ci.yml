@@ -145,3 +145,86 @@ jobs:
 
       - name: Test (runtime; excludes the suite that runs tsc)
         run: npx vitest run -t '^(?!.*built binary over Stdio)'
+
+  # Runs action.yml from this checkout against a local build (`package: .`), so
+  # the wrapper and its argument handling are exercised. The default
+  # `apollo-cache-copilot@latest` path is not covered here. The corrupt-snapshot
+  # step is expected to fail and uses continue-on-error, so GitHub may show an
+  # error annotation on this job even when the job is green.
+  action:
+    name: GitHub Action
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # The clean fixture must stay free of EVERY heuristic finding (the
+      # action fails on all kinds); a new finding kind that flags it is a
+      # reason to fix the fixture, not to loosen this step.
+      - name: Action passes on a clean snapshot
+        uses: ./
+        with:
+          snapshot: .github/fixtures/clean-cache.json
+          package: .
+
+      # Exercises action.yml's own argument assembly for `embedded-types`:
+      # an inline `Money` object is MISSING_ID unless the type is declared embedded.
+      - name: Action passes when the inline type is declared embedded
+        uses: ./
+        with:
+          snapshot: .github/fixtures/embedded-cache.json
+          package: .
+          embedded-types: Money
+
+      # Plain run step, not a continue-on-error action step: it pins the reason
+      # (exit 3 + MISSING_ID) and leaves no red annotation on a green job.
+      - name: Same snapshot fails without embedded-types for the right reason (exit 3, MISSING_ID)
+        run: |
+          set +e
+          npx --yes -p . apollo-copilot inspect .github/fixtures/embedded-cache.json --fail-on-findings | tee out-embedded.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          [ "$code" -eq 3 ] || { echo "::error::expected exit 3, got $code"; exit 1; }
+          grep -q 'MISSING_ID' out-embedded.txt || { echo "::error::MISSING_ID not reported"; exit 1; }
+
+      - name: Action runs on a corrupt snapshot (expected to fail)
+        id: corrupt
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: .github/fixtures/corrupt-cache.json
+          package: .
+
+      - name: Require the corrupt run to have failed
+        if: steps.corrupt.outcome != 'failure'
+        run: |
+          echo "::error::action did not fail on a snapshot with a dangling ref (outcome: ${{ steps.corrupt.outcome }})"
+          exit 1
+
+      # The step above passes on ANY failure (a missing fixture exits 2, an npx
+      # failure exits 1). Pin the reason: the same command must exit 3 and name
+      # the seeded defect, and only ORPHANED_REF may fire on this fixture.
+      - name: Corrupt snapshot fails for the right reason (exit 3, ORPHANED_REF)
+        run: |
+          set +e
+          npx --yes -p . apollo-copilot inspect .github/fixtures/corrupt-cache.json --fail-on-findings | tee out.txt
+          code=${PIPESTATUS[0]}
+          set -e
+          [ "$code" -eq 3 ] || { echo "::error::expected exit 3, got $code"; exit 1; }
+          grep -q 'ORPHANED_REF' out.txt || { echo "::error::ORPHANED_REF not reported"; exit 1; }
+          if grep -qE 'UNSCOPED_IDENTITY_FIELD|MISSING_ID|MISSING_TYPENAME|UNREACHABLE_ENTITY' out.txt; then
+            echo "::error::the corrupt fixture must trigger ORPHANED_REF only"; exit 1
+          fi
