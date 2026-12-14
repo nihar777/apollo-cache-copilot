@@ -214,6 +214,12 @@ in-process only (no MCP tool, no graph). They run `inspectDanglingRefs` on the
 sits on the app's startup path rather than in a debugging session, and it is the
 one place the package deletes or rewrites stored data without a tool call.
 
+Two more callers, also outside the diagram: the `toHaveNoDanglingRefs` matcher
+(`src/testing/matchers.ts`) runs `inspectDanglingRefs` in-process at test time and
+keeps only `ORPHANED_REF`; the GitHub Action (`action.yml`) is a wrapper around
+the CLI's `inspect --fail-on-findings`, so it inherits the CLI's exit codes and
+fails on every finding kind. Neither is an MCP tool and neither touches a graph.
+
 Not drift: `patch_cache` declares `idempotentHint: true` alongside
 `readOnlyHint: false`. That is correct for prune-and-evict — applying the same
 operations twice lands on the same store — but it is a claim about *those*

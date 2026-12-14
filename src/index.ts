@@ -139,6 +139,12 @@ export {
   type GuardedStorageOptions,
   type PersistStorage,
 } from './tools/guardPersistedCache.js';
+export {
+  apolloCacheMatchers,
+  toHaveNoDanglingRefs,
+  type ApolloCacheMatchers,
+  type MatcherResult,
+} from './testing/matchers.js';
 
 // ---------------------------------------------------------------------------
 // MCP server (factory + stdio runner)
