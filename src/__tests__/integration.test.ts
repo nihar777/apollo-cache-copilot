@@ -163,6 +163,50 @@ describe('integration: CLI entry points', () => {
     rmSync(dir, { recursive: true });
   }, 30_000);
 
+  // Spawns the CLI twice; 30s for the same slow-runner reason as the tests above.
+  it('inspect suggests candidate embedded types and the suggestion disappears once listed', () => {
+    const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
+    const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));
+    const file = join(dir, 'candidates.json');
+    writeFileSync(file, JSON.stringify({ ROOT_QUERY: { __typename: 'Query', price: { __typename: 'Money', amount: 5 } } }));
+    const run = (...args: string[]) => spawnSync('node', [bin, 'inspect', file, ...args], { encoding: 'utf-8' });
+
+    const first = run();
+    expect(first.stdout).toContain('Types never carrying an id');
+    expect(first.stdout).toContain('Money (1)');
+    expect(first.stdout).toContain('--embedded-types=Money');
+
+    const listed = run('--embedded-types=Money');
+    expect(listed.stdout).not.toContain('Types never carrying an id');
+    rmSync(dir, { recursive: true });
+  }, 30_000);
+
+  // Typenames are production data: a hostile one must never reach the printed command or forge a banner line.
+  it('inspect prints only valid GraphQL names in the suggestion and truncates to ten', () => {
+    const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
+    const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));
+    const file = join(dir, 'hostile.json');
+    const root: Record<string, unknown> = { __typename: 'Query' };
+    ['A;rm -rf ~', 'B --json', 'Line\nForged', 'has,comma', ' Spaced '].forEach((t, i) => (root[`h${i}`] = { __typename: t, v: 1 }));
+    for (let i = 0; i < 12; i++) root[`t${i}`] = { __typename: `Type${String(i).padStart(2, '0')}`, v: 1 };
+    writeFileSync(file, JSON.stringify({ ROOT_QUERY: root }));
+    const out = spawnSync('node', [bin, 'inspect', file], { encoding: 'utf-8' }).stdout;
+
+    expect(out).toContain('+2 more');
+    expect(out).toContain('--embedded-types=Type00,Type01');
+    expect(out).toContain('5 candidate type(s) with non-standard names not shown');
+    // Standalone case: nothing valid to suggest, so the note must not look like an orphaned continuation.
+    const bad = join(dir, 'allbad.json');
+    writeFileSync(bad, JSON.stringify({ ROOT_QUERY: { __typename: 'Query', a: { __typename: 'Bad Name', v: 1 }, b: { __typename: 'T'.repeat(80), v: 1 } } }));
+    const lone = spawnSync('node', [bin, 'inspect', bad], { encoding: 'utf-8' }).stdout;
+    expect(lone).toContain('Embedded-type candidates: 2 candidate type(s) with non-standard names not shown');
+    expect(lone).not.toContain('Types never carrying an id');
+    for (const bad of ['rm -rf', 'B --json', 'Forged', 'has,comma', 'Spaced']) {
+      expect(out.split('Types never carrying')[1]?.split('\n').slice(0, 4).join('\n')).not.toContain(bad);
+    }
+    rmSync(dir, { recursive: true });
+  }, 30_000);
+
   it('inspect telemetry entities= matches the Entities: figure, not the findings count', () => {
     const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
     const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));
@@ -184,7 +228,7 @@ describe('integration: CLI entry points', () => {
     rmSync(dir, { recursive: true });
   });
 
-  it('inspect --json prints only the raw { findings, stats } as valid JSON', () => {
+  it('inspect --json prints only the raw { findings, stats, embeddedCandidates } as valid JSON', () => {
     const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
     const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));
     const dirty = join(dir, 'dirty.json');
@@ -195,7 +239,7 @@ describe('integration: CLI entry points', () => {
 
     const plain = spawnSync('node', [bin, 'inspect', dirty, '--json']);
     const parsed = JSON.parse(plain.stdout.toString());
-    expect(Object.keys(parsed).sort()).toEqual(['findings', 'stats']);
+    expect(Object.keys(parsed).sort()).toEqual(['embeddedCandidates', 'findings', 'stats']);
     expect(parsed.findings.length).toBeGreaterThan(0);
     expect(plain.status).toBe(0);
 

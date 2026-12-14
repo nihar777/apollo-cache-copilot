@@ -106,6 +106,15 @@ export const InspectDanglingRefsInputSchema = z.object({
 
 export const InspectDanglingRefsOutputSchema = z.object({
   findings: z.array(FindingSchema).describe('Every defect found, in walk order.'),
+  embeddedCandidates: z
+    .array(z.object({ typename: z.string(), count: z.number().int() }))
+    .default([])
+    .describe(
+      'Suggestion only: __typename values seen as id-less inline objects (MISSING_ID) and never once with an ' +
+        'id/_id, as an inline object or an entity, sorted by count. Likely embedded value types, but the ' +
+        'snapshot has no schema, so a query that forgot `id` looks identical. Pass the real ones as ' +
+        '`embeddedTypenames`. Empty when includeNormalizationGaps is false.',
+    ),
   stats: z
     .object({
       entityCount: z.number().int().describe('Total cache keys in the input.'),

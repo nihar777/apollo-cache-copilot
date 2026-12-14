@@ -360,6 +360,53 @@ describe('inspectDanglingRefs', () => {
     });
   });
 
+  describe('embeddedCandidates', () => {
+    // Money: id-less everywhere (candidate). Photo: id-less once but has an id elsewhere (not a candidate).
+    // Owner: id-less inline, but an entity of the same type exists (not a candidate).
+    const cache = {
+      ROOT_QUERY: {
+        __typename: 'Query',
+        a: { __typename: 'Money', amount: 1 },
+        b: { __typename: 'Money', amount: 2 },
+        c: { __typename: 'PageInfo', hasNext: false },
+        d: { __typename: 'Photo', url: 'x' },
+        e: { __typename: 'Photo', id: '1', url: 'y' },
+        f: { __typename: 'Owner', name: 'z' },
+        g: { __ref: 'Owner:1' },
+      },
+      'Owner:1': { __typename: 'Owner', id: '1' },
+    };
+
+    it('lists never-keyed types by count, then name', () => {
+      expect(inspectDanglingRefs({ cache }).embeddedCandidates).toEqual([
+        { typename: 'Money', count: 2 },
+        { typename: 'PageInfo', count: 1 },
+      ]);
+    });
+
+    it('omits types already listed in embeddedTypenames', () => {
+      const out = inspectDanglingRefs({ cache, embeddedTypenames: ['Money'] });
+      expect(out.embeddedCandidates).toEqual([{ typename: 'PageInfo', count: 1 }]);
+    });
+
+    it('is empty when normalization gaps are off, and never changes the findings', () => {
+      expect(inspectDanglingRefs({ cache, includeNormalizationGaps: false }).embeddedCandidates).toEqual([]);
+      const kinds = (c: unknown) => inspectDanglingRefs({ cache: c }).findings.map((f) => f.path);
+      // Suggestion only: Money is still reported as MISSING_ID until the user lists it.
+      expect(kinds(cache)).toContain('ROOT_QUERY.a');
+    });
+
+    it('breaks count ties by name', () => {
+      const tied = { ROOT_QUERY: { __typename: 'Query', a: { __typename: 'Zed', v: 1 }, b: { __typename: 'Alpha', v: 1 } } };
+      expect(inspectDanglingRefs({ cache: tied }).embeddedCandidates.map((c) => c.typename)).toEqual(['Alpha', 'Zed']);
+    });
+
+    it('does not suggest an object with no __typename', () => {
+      const out = inspectDanglingRefs({ cache: { ROOT_QUERY: { __typename: 'Query', x: { n: 1 } } } });
+      expect(out.embeddedCandidates).toEqual([]);
+    });
+  });
+
   describe('identity risk', () => {
     it('is off by default', () => {
       const { findings, stats } = inspectDanglingRefs({ cache: identityRiskField.cache });

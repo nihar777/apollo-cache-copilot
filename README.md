@@ -133,12 +133,12 @@ ESM only. The package ships types.
 
 ### `inspectDanglingRefs` — audit a snapshot
 
-Pure and synchronous. Takes `cache.extract()` output, returns findings + stats.
+Pure and synchronous. Takes `cache.extract()` output, returns findings, stats and `embeddedCandidates`.
 
 ```ts
 import { inspectDanglingRefs } from 'apollo-cache-copilot';
 
-const { findings, stats } = inspectDanglingRefs({
+const { findings, stats, embeddedCandidates } = inspectDanglingRefs({
   cache: client.cache.extract(),
   // all optional:
   rootIds: ['ROOT_QUERY', 'ROOT_MUTATION'], // reachability roots
@@ -332,7 +332,7 @@ Entities: 4 | Refs: 3 | Dangling: 1 | Unreachable: 1
 
 A clean cache prints `✓ Cache is clean: no findings.`
 
-Add `--json` for machine-readable output: stdout is the raw `{ findings, stats }`
+Add `--json` for machine-readable output: stdout is the raw `{ findings, stats, embeddedCandidates }`
 result and nothing else (no banner, no telemetry), e.g.
 `apollo-copilot inspect snapshot.json --json | jq '.findings | length'`. Exit codes
 are the same in both modes, and it combines with `--fail-on-findings`.
@@ -341,7 +341,13 @@ Add `--embedded-types=Money,PageInfo` to skip `MISSING_ID` for embedded value ty
 (objects that have no `id` by schema design). Use the `=` form with a non-empty list;
 misspelled, empty or repeated flags exit `2` (empty entries inside a list, as in
 `A,,B`, are dropped). The number skipped is shown in the banner when non-zero and as `stats.embeddedSuppressedCount`. The list is not transitive, and
-`diagnose_cache_graph` does not take this option yet.
+`diagnose_cache_graph` does not take this option yet and does not return `embeddedCandidates`.
+
+When types look embedded, `inspect` prints them as candidates and the exact flag to re-run
+with (top 10; `--json` lists all as `embeddedCandidates`). Only valid GraphQL names up to 64
+characters are printed in the banner and the suggested flag; other candidates are counted
+as "non-standard names" and left to `--json`, because typenames come from production data. It is a suggestion only: a
+query that forgot `id` looks identical, and the tool never suppresses on its own.
 
 Exit codes: `0` success, `1` unexpected failure, `2` bad input (missing file,
 unreadable file, invalid JSON, unknown command or option), `3` findings reported (only with
@@ -374,7 +380,7 @@ thing.
 
 | Tool | Input | Behavior |
 |---|---|---|
-| `inspect_dangling_refs` | `cache`, optional `rootIds` / `includeUnreachable` / `includeNormalizationGaps` / `embeddedTypenames` (skip `MISSING_ID` for these types; CLI `--embedded-types=A,B`) | Read-only. Returns `findings` + `stats`. |
+| `inspect_dangling_refs` | `cache`, optional `rootIds` / `includeUnreachable` / `includeNormalizationGaps` / `embeddedTypenames` (skip `MISSING_ID` for these types; CLI `--embedded-types=A,B`) | Read-only. Returns `findings` + `stats` + `embeddedCandidates` (suggestion only: types seen id-less and never with an id). |
 | `diagnose_cache_graph` | `cache` | Read-only. Runs the full graph. Returns `findings`, `proposedPatches`, `narration`. Plans only. |
 | `compare_query_to_cache` | `cache`, `query`, optional `variables` / `rootId` / `returnPartialData` | Read-only. Runs the query against the snapshot; returns `complete`, `misses` (with reason) and `satisfiedFields`. |
 | `patch_cache` | `cache`, `operations`, `gc`, `dryRun`, `atomic` | Restores the snapshot into a throwaway `InMemoryCache`, patches it, returns `results` + the re-extracted `cache`. `dryRun` validates only; it does not preview what would change. `atomic` rolls back the whole batch if any op throws (Apollo watchers already notified by earlier ops are not un-notified). A `modify` or `evict` whose target is not in the cache is reported as `error: 'entity not found: <id>'` on that op, but it is not a throw, so it does not trigger the rollback. |
