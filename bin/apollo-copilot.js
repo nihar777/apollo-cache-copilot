@@ -59,7 +59,8 @@ function printDiagnostic(result) {
   // Stats header
   console.log(`Entities: ${stats.entityCount} | Refs: ${stats.refCount} | ` +
               `Dangling: ${stats.danglingCount} | Unreachable: ${stats.unreachableCount} | ` +
-              `Identity risk: ${stats.identityRiskCount}\n`);
+              `Identity risk: ${stats.identityRiskCount}\n` +
+              (stats.embeddedSuppressedCount ? `MISSING_ID skipped (--embedded-types): ${stats.embeddedSuppressedCount}\n` : ''));
 
   if (findings.length === 0) {
     console.log('✓ Cache is clean: no findings.\n');
@@ -98,7 +99,7 @@ function printDiagnostic(result) {
 
 const USAGE = `Usage:
   apollo-copilot [mcp]              Start MCP server (default)
-  apollo-copilot inspect FILE       Diagnose a cache snapshot (--json, --fail-on-findings: exit 3 on findings)
+  apollo-copilot inspect FILE       Diagnose a cache snapshot (--json, --fail-on-findings: exit 3 on findings, --embedded-types=A,B)
   apollo-copilot install-cursor     Register with Cursor (add --project for repo-local)
   apollo-copilot install-claude     Register with Claude Desktop
   apollo-copilot feedback           Tell us what to build next (prints a link)
@@ -175,9 +176,25 @@ async function main() {
     const failOnFindings = rest.includes('--fail-on-findings');
     const json = rest.includes('--json');
     const file = rest.find((a) => !a.startsWith('--'));
+    // --embedded-types=Money,PageInfo: typenames that are embedded value objects by design.
+    // Strict on purpose: a misspelled or empty flag must fail, not silently report the full flood.
+    const KNOWN = ['--', '--json', '--fail-on-findings', '--help'];
+    const embeddedFlags = rest.filter((a) => a.startsWith('--embedded-types='));
+    const badFlag = rest.find((a) => a.startsWith('--') && !KNOWN.includes(a) && !a.startsWith('--embedded-types='));
+    const embeddedTypenames = embeddedFlags.length
+      ? embeddedFlags[0].slice('--embedded-types='.length).split(',').map((s) => s.trim()).filter(Boolean)
+      : undefined;
+    if (badFlag || embeddedFlags.length > 1 || (embeddedTypenames && embeddedTypenames.length === 0)) {
+      console.error(
+        badFlag
+          ? `[apollo-copilot] unknown option ${badFlag}; use --embedded-types=A,B (with =, no space)`
+          : '[apollo-copilot] --embedded-types needs one non-empty list: --embedded-types=A,B',
+      );
+      process.exit(2);
+    }
     if (!file) {
       console.error('[apollo-copilot] inspect requires a file path');
-      console.error('Usage: apollo-copilot inspect <cache-snapshot.json> [--json] [--fail-on-findings]');
+      console.error('Usage: apollo-copilot inspect <cache-snapshot.json> [--json] [--fail-on-findings] [--embedded-types=A,B]');
       process.exit(2);
     }
 
@@ -186,7 +203,7 @@ async function main() {
       const tracer = new Tracer();
       const result = tracer.measure(
         'inspectDanglingRefs',
-        () => runInspectDanglingRefs({ cache, includeIdentityRisk: true }),
+        () => runInspectDanglingRefs({ cache, includeIdentityRisk: true, embeddedTypenames }),
         { entityCount: (r) => r.stats.entityCount },
       );
       if (json) {

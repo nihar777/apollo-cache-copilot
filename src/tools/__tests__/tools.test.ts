@@ -310,6 +310,47 @@ describe('inspectDanglingRefs', () => {
     expect(stats.identityRiskCount).toBe(0);
   });
 
+  describe('embeddedTypenames', () => {
+    // Money is an embedded value object (no id by design); Profile looks the same
+    // but is a real defect: its query forgot `id`. The snapshot cannot tell them apart.
+    const cache = {
+      ROOT_QUERY: { __typename: 'Query', price: { __typename: 'Money', amount: 5 }, profile: { __typename: 'Profile', bio: 'x' } },
+    };
+    const missingIdPaths = (embeddedTypenames?: string[]) =>
+      inspectDanglingRefs({ cache, embeddedTypenames })
+        .findings.filter((f) => f.kind === 'MISSING_ID')
+        .map((f) => f.path);
+
+    it('reports every id-less inline object when the list is omitted (default unchanged)', () => {
+      expect(missingIdPaths()).toEqual(['ROOT_QUERY.price', 'ROOT_QUERY.profile']);
+    });
+
+    it('skips MISSING_ID only for the listed typenames', () => {
+      expect(missingIdPaths(['Money'])).toEqual(['ROOT_QUERY.profile']);
+    });
+
+    it('counts what it skipped and keeps other findings on a listed type', () => {
+      const typed = {
+        ROOT_QUERY: { __typename: 'Query', price: { __typename: 'Money', amount: 5, owner: { __ref: 'User:9' } } },
+      };
+      const out = inspectDanglingRefs({ cache: typed, embeddedTypenames: ['Money'] });
+      expect(out.stats.embeddedSuppressedCount).toBe(1);
+      expect(out.findings.map((f) => f.kind)).toEqual(['ORPHANED_REF']);
+    });
+
+    it('is not transitive: a non-listed type nested in a listed one is still checked', () => {
+      const nested = {
+        ROOT_QUERY: { __typename: 'Query', price: { __typename: 'Money', fmt: { __typename: 'Fmt', text: '$5' } } },
+      };
+      const paths = inspectDanglingRefs({ cache: nested, embeddedTypenames: ['Money'] }).findings.map((f) => f.path);
+      expect(paths).toEqual(['ROOT_QUERY.price.fmt']);
+    });
+
+    it('rejects a non-array value', () => {
+      expect(() => inspectDanglingRefs({ cache, embeddedTypenames: 'Money' })).toThrow(ZodError);
+    });
+  });
+
   describe('identity risk', () => {
     it('is off by default', () => {
       const { findings, stats } = inspectDanglingRefs({ cache: identityRiskField.cache });

@@ -73,6 +73,17 @@ export const InspectDanglingRefsInputSchema = z.object({
       'Include MISSING_TYPENAME / MISSING_ID findings for inline (non-entity) objects that Apollo could not ' +
         'normalize because they lack a `__typename` or an `id`/`_id` field.',
     ),
+  embeddedTypenames: z
+    .array(z.string())
+    .optional()
+    .describe(
+      '`__typename` values that are embedded value objects by design (no `id`, never normalized), e.g. ' +
+        '["Money", "PageInfo"]. Inline objects of these types are skipped by the MISSING_ID check. ' +
+        'MISSING_TYPENAME and every other check are unaffected. Not transitive: a non-listed type nested ' +
+        'inside a listed one is still checked. The number skipped is reported as stats.embeddedSuppressedCount. ' +
+        'A bare snapshot has no schema, so the tool ' +
+        'cannot tell an embedded type from a query that forgot `id`; this is how you tell it.',
+    ),
   includeIdentityRisk: z
     .boolean()
     .default(false)
@@ -102,6 +113,11 @@ export const InspectDanglingRefsOutputSchema = z.object({
       danglingCount: z.number().int().describe('Of those refs, how many did not resolve.'),
       unreachableCount: z.number().int().describe('Entities no root reaches.'),
       identityRiskCount: z.number().int().describe('ROOT_QUERY fields flagged as identity-scoping risks.'),
+      embeddedSuppressedCount: z
+        .number()
+        .int()
+        .default(0)
+        .describe('Inline objects whose MISSING_ID was skipped because their __typename is in embeddedTypenames.'),
     })
     .describe('Aggregate counts over the whole cache, independent of the findings list.'),
 });

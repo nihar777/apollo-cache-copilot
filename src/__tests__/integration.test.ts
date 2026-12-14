@@ -130,6 +130,37 @@ describe('integration: CLI entry points', () => {
     rmSync(dir, { recursive: true });
   });
 
+  it('inspect --embedded-types skips listed MISSING_ID, reports the count, and rejects bad flags', () => {
+    const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
+    const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));
+    const file = join(dir, 'embedded.json');
+    writeFileSync(file, JSON.stringify({ ROOT_QUERY: { __typename: 'Query', price: { __typename: 'Money', amount: 5 } } }));
+    const run = (...args: string[]) => spawnSync('node', [bin, 'inspect', file, ...args], { encoding: 'utf-8' });
+
+    const plain = JSON.parse(run('--json').stdout);
+    expect(plain.findings.map((f: { kind: string }) => f.kind)).toContain('MISSING_ID');
+    expect(plain.stats.embeddedSuppressedCount).toBe(0);
+
+    const listed = JSON.parse(run('--json', '--embedded-types=Money').stdout);
+    expect(listed.findings.map((f: { kind: string }) => f.kind)).not.toContain('MISSING_ID');
+    expect(listed.stats.embeddedSuppressedCount).toBe(1);
+    expect(run('--embedded-types=Money').stdout).toContain('MISSING_ID skipped');
+
+    // Space form, typo, empty value and repeated flag must fail loudly, not run with the option dropped.
+    const rejects = (reason: string, ...args: string[]) => {
+      const r = run(...args);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toContain(reason);
+    };
+    rejects('unknown option', '--embedded-types', 'Money');
+    rejects('unknown option', '--embeded-types=Money');
+    rejects('non-empty list', '--embedded-types=');
+    rejects('non-empty list', '--embedded-types=A', '--embedded-types=B');
+    // `--` (end of options) must keep working: it worked before this flag existed.
+    expect(run('--json', '--').status).toBe(0);
+    rmSync(dir, { recursive: true });
+  });
+
   it('inspect telemetry entities= matches the Entities: figure, not the findings count', () => {
     const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
     const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));
