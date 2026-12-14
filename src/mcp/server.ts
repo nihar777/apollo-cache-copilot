@@ -96,7 +96,12 @@ export function runInspectDanglingRefs(args: unknown): InspectDanglingRefsOutput
   // Findings embed store keys verbatim (`me({"authToken":"..."})`), and those
   // strings are what a model reads. Stats are numbers; nothing to scrub there.
   const output = inspectDanglingRefs(args);
-  return { ...output, findings: redactSecrets(output.findings) };
+  return {
+    ...output,
+    findings: redactSecrets(output.findings),
+    // Typenames come from the cache too, so they get the same scrub.
+    embeddedCandidates: redactSecrets(output.embeddedCandidates),
+  };
 }
 
 export function runCompareQueryToCache(args: unknown): CompareQueryToCacheOutput {

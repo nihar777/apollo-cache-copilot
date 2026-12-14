@@ -62,6 +62,26 @@ function printDiagnostic(result) {
               `Identity risk: ${stats.identityRiskCount}\n` +
               (stats.embeddedSuppressedCount ? `MISSING_ID skipped (--embedded-types): ${stats.embeddedSuppressedCount}\n` : ''));
 
+  const candidates = result.embeddedCandidates ?? [];
+  // Typenames come from production cache data. Only valid GraphQL Names are printed (and put in the
+  // copy-paste flag): anything else could carry shell metacharacters, newlines or a redacted token.
+  const GRAPHQL_NAME = /^[_A-Za-z][_0-9A-Za-z]{0,63}$/; // valid GraphQL Name, capped at 64 chars
+  const suggestable = candidates.filter((c) => GRAPHQL_NAME.test(c.typename));
+  const omitted = candidates.length - suggestable.length;
+  if (suggestable.length > 0) {
+    const shown = suggestable.slice(0, 10);
+    const more = suggestable.length - shown.length;
+    console.log('Types never carrying an id (candidates for --embedded-types): ' +
+      shown.map((c) => `${c.typename} (${c.count})`).join(', ') + (more > 0 ? `, +${more} more` : ''));
+    console.log('  If these are embedded value objects by design, re-run with ' +
+      `--embedded-types=${shown.map((c) => c.typename).join(',')}`);
+    console.log('  A query that forgot `id` looks the same, so check before listing a type.');
+  }
+  if (omitted > 0) {
+    const note = `${omitted} candidate type(s) with non-standard names not shown; see --json`;
+    console.log(suggestable.length > 0 ? `  (${note})` : `Embedded-type candidates: ${note}`);
+  }
+  if (suggestable.length > 0 || omitted > 0) console.log();
   if (findings.length === 0) {
     console.log('✓ Cache is clean: no findings.\n');
     return;

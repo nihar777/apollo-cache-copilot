@@ -80,6 +80,10 @@ export function inspectDanglingRefs(input: unknown): InspectDanglingRefsOutput {
   let danglingCount = 0;
   let embeddedSuppressedCount = 0;
 
+  /** Id-less inline objects per __typename, and every __typename seen WITH an id (inline or as an entity). */
+  const idlessCounts = new Map<string, number>();
+  const typesWithId = new Set<string>();
+
   /** Refs found per entity, reused below for reachability (one walk, not two). */
   const outgoingRefs = new Map<string, string[]>();
 
@@ -127,6 +131,10 @@ export function inspectDanglingRefs(input: unknown): InspectDanglingRefsOutput {
           });
         }
         const isEmbedded = typeof value.__typename === 'string' && embeddedTypenames.has(value.__typename);
+        if (typeof value.__typename === 'string') {
+          if ('id' in value || '_id' in value) typesWithId.add(value.__typename);
+          else if (!isEmbedded) idlessCounts.set(value.__typename, (idlessCounts.get(value.__typename) ?? 0) + 1);
+        }
         if (!('id' in value) && !('_id' in value)) {
           if (isEmbedded) {
             embeddedSuppressedCount += 1;
@@ -146,6 +154,8 @@ export function inspectDanglingRefs(input: unknown): InspectDanglingRefsOutput {
     // The entity itself is keyed by definition — only its fields get the
     // normalization-gap check, so we walk fields rather than the entity.
     const entity = cache[entityKey] as StoreObject;
+    // An entity's own type is normalized, so it is never a candidate for "embedded".
+    if (typeof entity.__typename === 'string') typesWithId.add(entity.__typename);
     for (const key of Object.keys(entity)) walk(entity[key], `${entityKey}.${key}`);
 
     outgoingRefs.set(entityKey, refs);
@@ -210,8 +220,16 @@ export function inspectDanglingRefs(input: unknown): InspectDanglingRefsOutput {
     }
   }
 
+  // Types that showed up id-less but never once with an id: likely embedded value objects.
+  // A suggestion only: the snapshot has no schema, so a query that forgot `id` looks identical.
+  const embeddedCandidates = [...idlessCounts]
+    .filter(([typename]) => !typesWithId.has(typename))
+    .map(([typename, count]) => ({ typename, count }))
+    .sort((a, b) => b.count - a.count || a.typename.localeCompare(b.typename));
+
   return {
     findings,
+    embeddedCandidates,
     stats: {
       entityCount: entityKeys.length,
       refCount,
