@@ -270,8 +270,7 @@ API only; it is not an MCP tool. Not verified against a real
 
 ### `apolloCacheMatchers` — assert a clean cache in Jest or Vitest
 
-> Not in the published 1.5.0. It ships with the next release; until then use a
-> checkout.
+> Added in 1.6.0. Not in 1.5.0 or earlier.
 
 ```ts
 import { expect } from 'vitest'; // or the Jest global
@@ -368,9 +367,9 @@ result and nothing else (no banner, no telemetry), e.g.
 `apollo-copilot inspect snapshot.json --json | jq '.findings | length'`. Exit codes
 are the same in both modes, and it combines with `--fail-on-findings`.
 
-> `--embedded-types` is not in the published 1.5.0. That version drops the flag
+> `--embedded-types` needs 1.6.0 or later. Version 1.5.0 and earlier drop the flag
 > silently (`MISSING_ID` still fires, exit 3, and `--embedded-types=` does not
-> exit 2). The behaviour below is what the next release does.
+> exit 2).
 
 Add `--embedded-types=Money,PageInfo` to skip `MISSING_ID` for embedded value types
 (objects that have no `id` by schema design). Use the `=` form with a non-empty list;
@@ -391,9 +390,9 @@ unreadable file, invalid JSON, unknown command or option), `3` findings reported
 
 #### GitHub Action
 
-> Not released yet. The default `package` is `apollo-cache-copilot@latest`, which
-> is 1.5.0 today. Its CLI has no `--embedded-types` and silently ignores unknown
-> flags, so with 1.5.0 the `embedded-types` input is dropped and the step still
+> Added in 1.6.0. The default `package` is `apollo-cache-copilot@latest`. If you
+> pin `package` to 1.5.0 or earlier, that CLI has no `--embedded-types` and silently
+> ignores unknown flags, so the `embedded-types` input is dropped and the step still
 > fails with exit 3 on the `MISSING_ID` you tried to silence. The rest of the
 > action works with 1.5.0 (checked for clean and corrupt snapshots).
 
