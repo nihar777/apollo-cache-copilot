@@ -9,7 +9,8 @@
 [![MCP](https://img.shields.io/badge/MCP-stdio%20server-000000)](https://modelcontextprotocol.io/)
 
 AI copilot and MCP server for diagnosing Apollo `InMemoryCache` normalization
-defects — built for React Native, where Apollo DevTools does not exist.
+defects — built for React Native. Headless: it audits a cache snapshot with
+no UI, so it can run in CI (`--fail-on-findings`) and be called from an agent.
 
 ---
 
@@ -29,9 +30,10 @@ dominate, and **all three are silent**:
 
 React Native makes every one of them worse:
 
-- **No Apollo DevTools.** The browser extension is the primary cache debugger and
-  it does not exist on RN. The fallback is `console.log(JSON.stringify(client.cache.extract()))`
-  and reading a multi-megabyte blob by eye.
+- **Hand inspection.** On a device there is no cache panel wired up by default.
+  The fallback is `console.log(JSON.stringify(client.cache.extract()))` and
+  reading a multi-megabyte blob by eye. This tool audits the same snapshot
+  without a UI.
 - **Persisted cache.** `apollo3-cache-persist` + AsyncStorage means a corrupt cache
   **survives app restart** — sticky, and reproducing on the user's device only.
 - **Offline-first mutations.** Optimistic responses write partial entities by
