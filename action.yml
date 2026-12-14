@@ -18,6 +18,10 @@ inputs:
     description: Comma-separated __typename values that are intentionally un-keyed (passed to --embedded-types). Needs apollo-cache-copilot 1.6.0 or later; 1.5.0 and earlier silently ignore the flag.
     required: false
     default: ''
+  fail-on:
+    description: "'all' (default) fails on every finding kind, including heuristics such as an identity field named me or an inline object without an id. 'dangling' fails only on dangling refs (ORPHANED_REF). Needs apollo-cache-copilot 1.5.0 or later for the --json output it reads."
+    required: false
+    default: all
 
 runs:
   using: composite
@@ -25,15 +29,11 @@ runs:
     - name: Inspect cache snapshot
       shell: bash
       # Inputs go through env, never interpolated into the script, so a
-      # crafted path cannot inject shell.
+      # crafted path cannot inject shell. The logic lives in a script so CI can
+      # test its exit codes directly.
       env:
         ACC_SNAPSHOT: ${{ inputs.snapshot }}
         ACC_PACKAGE: ${{ inputs.package }}
         ACC_EMBEDDED: ${{ inputs.embedded-types }}
-      run: |
-        set -euo pipefail
-        args=(inspect "$ACC_SNAPSHOT" --fail-on-findings)
-        if [ -n "$ACC_EMBEDDED" ]; then args+=("--embedded-types=$ACC_EMBEDDED"); fi
-        # `-p` + the bin name: the package ships two bins and none is named
-        # like the package, so a bare `npx <package>` cannot choose one.
-        npx --yes -p "$ACC_PACKAGE" apollo-copilot "${args[@]}"
+        ACC_FAIL_ON: ${{ inputs.fail-on }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action-inspect.sh"

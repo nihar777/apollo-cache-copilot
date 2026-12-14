@@ -296,7 +296,8 @@ cache with no refs and passes. An empty snapshot `{}` counts as clean. Pass the
 cache itself (or `client`, which has its own `extract()`) or `cache.extract()`.
 `.not` works on a real cache. For TypeScript, augment your matcher
 typings with the exported `ApolloCacheMatchers` type. Checked with Vitest 4 and
-Jest 29.7 (ESM mode); not with other versions or with CommonJS Jest.
+Jest 29.7 (ESM mode); not with other versions. The package is ESM-only, so
+`require('apollo-cache-copilot')` in CommonJS Jest fails (checked).
 
 ### `cacheAgentGraph` — inspect → reason → plan
 
@@ -396,13 +397,16 @@ unreadable file, invalid JSON, unknown command or option), `3` findings reported
 > fails with exit 3 on the `MISSING_ID` you tried to silence. The rest of the
 > action works with 1.5.0 (checked for clean and corrupt snapshots).
 
-The same gate as a step. Your tests write `cache.extract()` to a JSON file; the
-action fails the job when that snapshot has **any** finding, of every kind.
-That includes heuristics: a field named `me` or `viewer` is reported as
-`UNSCOPED_IDENTITY_FIELD`, and an inline object with no `id` as `MISSING_ID`, so
-a healthy real-world cache can fail it. Run the CLI on your snapshot first. If
-you only want dangling refs to fail a build, use the `toHaveNoDanglingRefs`
-matcher above instead; the action has no per-kind filter yet.
+The same gate as a step. Your tests write `cache.extract()` to a JSON file. By
+default (`fail-on: all`) the action fails the job when that snapshot has **any**
+finding, of every kind. That includes heuristics: a field named `me` or `viewer`
+is reported as `UNSCOPED_IDENTITY_FIELD`, and an inline object with no `id` as
+`MISSING_ID`, so a healthy real-world cache can fail it. Run the CLI on your
+snapshot first. To fail only on dangling refs, set `fail-on: dangling`: only
+`ORPHANED_REF` findings fail the step (exit 3), and the other findings are
+counted in the log but ignored. Any other `fail-on` value exits 2. `dangling`
+reads the CLI's `--json` output, so it works with any `package` version that
+has `--json` (checked with 1.5.0 and 1.6.0).
 
 ```yaml
 - uses: nihar777/apollo-cache-copilot@main   # pin a tag or SHA once releases exist
@@ -410,12 +414,13 @@ matcher above instead; the action has no per-kind filter yet.
     snapshot: cache-snapshot.json
     # package: apollo-cache-copilot@<version> # default: apollo-cache-copilot@latest
     # embedded-types: Address,Money           # un-keyed types that are intentional
+    # fail-on: dangling                       # default: all
 ```
 
-It runs `npx -p <package> apollo-copilot inspect <snapshot> --fail-on-findings`,
+With `fail-on: all` it runs `npx -p <package> apollo-copilot inspect <snapshot> --fail-on-findings`,
 so it needs Node on the runner (GitHub-hosted runners have it). The default
 `@latest` is not reproducible: pin `package` for CI you want stable. A missing
-snapshot file exits 2, and an npx or network failure exits non-zero (the code
+snapshot file or an empty `snapshot` input exits 2, and an npx or network failure exits non-zero (the code
 was not tested); all of those fail the step too. Check the exit code (3 means
 findings) before assuming the cache is bad.
 

@@ -228,3 +228,53 @@ jobs:
           if grep -qE 'UNSCOPED_IDENTITY_FIELD|MISSING_ID|MISSING_TYPENAME|UNREACHABLE_ENTITY' out.txt; then
             echo "::error::the corrupt fixture must trigger ORPHANED_REF only"; exit 1
           fi
+
+      - name: Action with fail-on dangling on a corrupt snapshot (expected to fail)
+        id: corrupt-dangling
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: .github/fixtures/corrupt-cache.json
+          package: .
+          fail-on: dangling
+      - name: Require the fail-on dangling run to have failed
+        if: steps.corrupt-dangling.outcome != 'failure'
+        run: |
+          echo "::error::fail-on dangling did not fail on a dangling ref (outcome: ${{ steps.corrupt-dangling.outcome }})"
+          exit 1
+
+      # `fail-on: dangling` through the real action: embedded-cache.json only has
+      # a MISSING_ID heuristic finding, so it must pass here but fail under `all`.
+      - name: Action with fail-on dangling passes when only heuristics fire
+        uses: ./
+        with:
+          snapshot: .github/fixtures/embedded-cache.json
+          package: .
+          fail-on: dangling
+
+      # Exit codes and output of the script behind the action, asserted directly
+      # so a failure for the wrong reason (missing file, npx error) cannot pass.
+      - name: fail-on modes, exit codes and output
+        run: |
+          set +e
+          fails=0
+          check() { # name, expected exit, expected output regex ('-' for none), env assignments...
+            local name=$1 want=$2 pat=$3; shift 3
+            out=$(env "$@" ACC_PACKAGE=. bash scripts/action-inspect.sh 2>&1); got=$?
+            if [ "$got" != "$want" ]; then echo "::error::$name: expected exit $want, got $got"; echo "$out" | tail -5; fails=1; return; fi
+            if [ "$pat" != "-" ] && ! echo "$out" | grep -qE "$pat"; then echo "::error::$name: output did not match /$pat/"; echo "$out" | tail -5; fails=1; return; fi
+            echo "ok: $name (exit $got)"
+          }
+          F=.github/fixtures
+          check "all + clean"                0 -                           ACC_SNAPSHOT=$F/clean-cache.json ACC_FAIL_ON=all
+          check "all + embedded"             3 MISSING_ID                     ACC_SNAPSHOT=$F/embedded-cache.json ACC_FAIL_ON=all
+          check "dangling + embedded"        0 'No dangling refs.*ignored'    ACC_SNAPSHOT=$F/embedded-cache.json ACC_FAIL_ON=dangling
+          check "dangling + corrupt"         3 'ORPHANED_REF Post:1.author -> User:99' ACC_SNAPSHOT=$F/corrupt-cache.json ACC_FAIL_ON=dangling
+          check "dangling + clean"           0 'No dangling refs'             ACC_SNAPSHOT=$F/clean-cache.json ACC_FAIL_ON=dangling
+          check "default is all"             3 ORPHANED_REF                   ACC_SNAPSHOT=$F/corrupt-cache.json
+          check "empty snapshot"             2 "snapshot input is required" ACC_SNAPSHOT= ACC_FAIL_ON=all
+          check "bad fail-on value"          2 "fail-on must be"              ACC_SNAPSHOT=$F/clean-cache.json ACC_FAIL_ON=bogus
+          check "dangling + missing file"    2 "file not found"                            ACC_SNAPSHOT=$F/nope.json ACC_FAIL_ON=dangling
+          check "all + missing file"         2 "file not found"                            ACC_SNAPSHOT=$F/nope.json ACC_FAIL_ON=all
+          check "dangling + embedded-types"  0 'No dangling refs$'            ACC_SNAPSHOT=$F/embedded-cache.json ACC_FAIL_ON=dangling ACC_EMBEDDED=Money
+          exit $fails
