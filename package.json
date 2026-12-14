@@ -1,6 +1,6 @@
 {
   "name": "apollo-cache-copilot",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "mcpName": "io.github.nihar777/apollo-cache-copilot",
   "description": "AI Copilot + MCP server for diagnosing Apollo InMemoryCache normalization defects in React Native.",
   "type": "module",
