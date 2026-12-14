@@ -72,11 +72,13 @@ export function inspectDanglingRefs(input: unknown): InspectDanglingRefsOutput {
   const args = InspectDanglingRefsInputSchema.parse(input);
   const { cache, includeUnreachable, includeNormalizationGaps, includeIdentityRisk } = args;
   const identityFieldNames = args.identityFieldNames ?? DEFAULT_IDENTITY_FIELD_NAMES;
+  const embeddedTypenames = new Set(args.embeddedTypenames ?? []);
 
   const entityKeys = Object.keys(cache).filter((key) => key !== META_KEY);
   const findings: Finding[] = [];
   let refCount = 0;
   let danglingCount = 0;
+  let embeddedSuppressedCount = 0;
 
   /** Refs found per entity, reused below for reachability (one walk, not two). */
   const outgoingRefs = new Map<string, string[]>();
@@ -124,12 +126,17 @@ export function inspectDanglingRefs(input: unknown): InspectDanglingRefsOutput {
             message: 'Inline object has no __typename, so Apollo could not normalize it.',
           });
         }
+        const isEmbedded = typeof value.__typename === 'string' && embeddedTypenames.has(value.__typename);
         if (!('id' in value) && !('_id' in value)) {
-          findings.push({
-            kind: 'MISSING_ID',
-            path,
-            message: 'Inline object has no id/_id, so Apollo could not normalize it.',
-          });
+          if (isEmbedded) {
+            embeddedSuppressedCount += 1;
+          } else {
+            findings.push({
+              kind: 'MISSING_ID',
+              path,
+              message: 'Inline object has no id/_id, so Apollo could not normalize it.',
+            });
+          }
         }
       }
 
@@ -211,6 +218,7 @@ export function inspectDanglingRefs(input: unknown): InspectDanglingRefsOutput {
       danglingCount,
       unreachableCount,
       identityRiskCount,
+      embeddedSuppressedCount,
     },
   };
 }

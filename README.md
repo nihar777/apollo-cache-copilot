@@ -142,10 +142,12 @@ const { findings, stats } = inspectDanglingRefs({
   rootIds: ['ROOT_QUERY', 'ROOT_MUTATION'], // reachability roots
   includeUnreachable: true,                  // report gc candidates
   includeNormalizationGaps: true,            // report un-keyable inline objects
+  embeddedTypenames: ['Money', 'PageInfo'],  // embedded value types: skip MISSING_ID (not transitive)
 });
 
 console.log(stats);
-// { entityCount: 4, refCount: 3, danglingCount: 1, unreachableCount: 1 }
+// { entityCount: 4, refCount: 3, danglingCount: 1, unreachableCount: 1,
+//   identityRiskCount: 0, embeddedSuppressedCount: 0 }
 
 for (const f of findings) {
   console.log(f.kind, f.path, f.danglingRef ?? '');
@@ -265,8 +267,14 @@ result and nothing else (no banner, no telemetry), e.g.
 `apollo-copilot inspect snapshot.json --json | jq '.findings | length'`. Exit codes
 are the same in both modes, and it combines with `--fail-on-findings`.
 
+Add `--embedded-types=Money,PageInfo` to skip `MISSING_ID` for embedded value types
+(objects that have no `id` by schema design). Use the `=` form with a non-empty list;
+misspelled, empty or repeated flags exit `2` (empty entries inside a list, as in
+`A,,B`, are dropped). The number skipped is shown in the banner when non-zero and as `stats.embeddedSuppressedCount`. The list is not transitive, and
+`diagnose_cache_graph` does not take this option yet.
+
 Exit codes: `0` success, `1` unexpected failure, `2` bad input (missing file,
-unreadable file, invalid JSON, unknown command), `3` findings reported (only with
+unreadable file, invalid JSON, unknown command or option), `3` findings reported (only with
 `--fail-on-findings`; without it findings still exit `0`). Use the flag to gate CI:
 `apollo-copilot inspect snapshot.json --fail-on-findings`.
 
@@ -296,7 +304,7 @@ thing.
 
 | Tool | Input | Behavior |
 |---|---|---|
-| `inspect_dangling_refs` | `cache`, optional `rootIds` / `includeUnreachable` / `includeNormalizationGaps` | Read-only. Returns `findings` + `stats`. |
+| `inspect_dangling_refs` | `cache`, optional `rootIds` / `includeUnreachable` / `includeNormalizationGaps` / `embeddedTypenames` (skip `MISSING_ID` for these types; CLI `--embedded-types=A,B`) | Read-only. Returns `findings` + `stats`. |
 | `diagnose_cache_graph` | `cache` | Read-only. Runs the full graph. Returns `findings`, `proposedPatches`, `narration`. Plans only. |
 | `compare_query_to_cache` | `cache`, `query`, optional `variables` / `rootId` / `returnPartialData` | Read-only. Runs the query against the snapshot; returns `complete`, `misses` (with reason) and `satisfiedFields`. |
 | `patch_cache` | `cache`, `operations`, `gc`, `dryRun`, `atomic` | Restores the snapshot into a throwaway `InMemoryCache`, patches it, returns `results` + the re-extracted `cache`. `dryRun` validates only; it does not preview what would change. `atomic` rolls back the whole batch if any op throws (Apollo watchers already notified by earlier ops are not un-notified). A `modify` or `evict` whose target is not in the cache is reported as `error: 'entity not found: <id>'` on that op, but it is not a throw, so it does not trigger the rollback. |
