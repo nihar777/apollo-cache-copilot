@@ -208,6 +208,12 @@ that drawing:
 | `bin/apollo-copilot.js inspect FILE` — a second entry point calling `runInspectDanglingRefs` directly | absent; the only caller drawn is an MCP client over stdio | it's the zero-config way to try the tool, and it's what proves the analyzer needs no transport |
 | `runPatchCache` restores into a throwaway `InMemoryCache`, patches, re-extracts | `patchCache() → live ApolloCache`, as if the server held one | over stdio there is no live cache — figure 4. In-process callers pass their real one; the MCP path never does |
 
+A third caller, not drift: `createGuardedStorage` / `guardPersistedCache` are
+in-process only (no MCP tool, no graph). They run `inspectDanglingRefs` on the
+*stored* snapshot before a persistor restores it, then heal, purge or report. It
+sits on the app's startup path rather than in a debugging session, and it is the
+one place the package deletes or rewrites stored data without a tool call.
+
 Not drift: `patch_cache` declares `idempotentHint: true` alongside
 `readOnlyHint: false`. That is correct for prune-and-evict — applying the same
 operations twice lands on the same store — but it is a claim about *those*

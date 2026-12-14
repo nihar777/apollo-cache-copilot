@@ -115,6 +115,7 @@ are query and fragment defects: evicting just re-fetches the same broken shape.
 | Suite | Covers |
 |---|---|
 | `src/tools/__tests__/tools.test.ts` | the analyzer and the patcher, against fixtures |
+| `src/tools/__tests__/guardPersistedCache.test.ts` | the persisted-cache guard and storage wrapper (inline fixtures) |
 | `src/agent/__tests__/agent.test.ts` | node behavior, channel ownership, the short-circuit |
 | `src/mcp/__tests__/server.test.ts` | tool bodies, without a transport |
 | `src/__tests__/integration.test.ts` | the wired server against `dist/` |

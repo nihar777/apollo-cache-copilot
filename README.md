@@ -200,6 +200,74 @@ console.log('collected:', collected); // keys gc() removed
 Field actions: `DELETE`, `INVALIDATE`, `SET` (with `value`),
 `PRUNE_DANGLING_REFS`.
 
+### `createGuardedStorage` — stop a corrupt persisted cache surviving restart
+
+A persisted cache is sticky: a dangling `__ref` written last session is restored
+next session. Wrap the storage you hand to the persistor and the stored snapshot
+is checked before it is restored.
+
+```ts
+import { persistCache, AsyncStorageWrapper } from 'apollo3-cache-persist';
+import { createGuardedStorage } from 'apollo-cache-copilot';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+await persistCache({
+  cache,
+  storage: createGuardedStorage(new AsyncStorageWrapper(AsyncStorage), {
+    mode: 'heal', // 'heal' (default) | 'purge' | 'report'
+    onResult: (r) => console.log(r.action, r.findings.length),
+  }),
+});
+```
+
+- `heal` prunes every dangling `__ref` (and drops a top-level entry that is itself
+  nothing but a dangling `{ __ref }`), writes the repaired cache back to
+  storage, and restores it. A dangling field is removed (a cache miss, so Apollo
+  refetches it), and a dangling ref inside a list is removed from the list, so
+  list lengths can shrink and cached counts or cursors may no longer match.
+- `purge` removes the stored cache and starts empty.
+- `report` only calls `onResult`. It never changes or deletes storage, whatever
+  the stored value is. It therefore does not protect restore: an unparseable
+  value is handed to the persistor as stored, and the persistor can still fail.
+- In `heal` and `purge`, a value that cannot be analyzed (unparseable JSON, not
+  an object, or a store with a non-record top-level entry) is reported as
+  `unreadable` and the **whole stored cache is deleted**. The persistor could
+  not restore it anyway. Use `report` if you would rather keep it.
+
+The wrapper is a `Proxy`: only `getItem`, `setItem` and `removeItem` are replaced.
+Property reads and method calls (bound to the original), writes, deletes, `in`
+and `instanceof` are forwarded to your storage. `Object.keys`, spread,
+`JSON.stringify` and property descriptors are **not** forwarded: they see an
+empty object, `Object.defineProperty` and `Object.freeze` on the wrapper do not
+reach your storage, and `Object.hasOwn(wrapper, 'getItem')` is `false`. Forwarded
+methods do not go through the guard, so a wrapper whose
+own `multiGet` calls `this.getItem` reads the unguarded value.
+
+Async persistors only (`persistCache`, `CachePersistor`): the wrapper's `getItem`
+returns a Promise, so do not use it with `persistCacheSync`. A failing `setItem`,
+`removeItem` or `onResult` is swallowed; it never makes the read reject. When the
+write-back or delete fails, `onResult` still fires, with `persisted: false`, so
+you can log that storage still holds the original value (`persisted` is
+`undefined` when nothing was written). With `serialize: false` the object handed
+to `onResult` is the same one the persistor restores, so do not mutate it. The guard runs on every
+read of the key (measured on desktop Node: about 66 ms added for a 2.4 MB, 20,000-entity
+cache, versus 13 ms for a bare `JSON.parse`; not measured on a device) (the persistor also reads it for `getSize()`), so `onResult` can
+fire more than once per launch; after a successful heal the next read reports
+`ok`. The types are written for the default `serialize: true` (string values);
+with `serialize: false` your storage must be typed to accept objects.
+
+`heal` can leave entities that only the pruned refs pointed to (they would now be
+reported as `UNREACHABLE_ENTITY`), and it keeps `__META.extraRootIds` as stored,
+even if a retained id no longer exists.
+
+Only the cache key is guarded (default `apollo-cache-persist`; set `key` if you
+changed it). `heal` fixes dangling refs only: `MISSING_TYPENAME`, `MISSING_ID`
+and `UNREACHABLE_ENTITY` are left as stored. The same logic is available without
+a storage wrapper as `guardPersistedCache(raw, { mode })`. This is an in-process
+API only; it is not an MCP tool. Not verified against a real
+`apollo3-cache-persist` + AsyncStorage run; the wrapper follows the
+`getItem` / `setItem` / `removeItem` contract as read from that library's source.
+
 ### `cacheAgentGraph` — inspect → reason → plan
 
 The compiled LangGraph. Returns findings, the patch operations it would apply,

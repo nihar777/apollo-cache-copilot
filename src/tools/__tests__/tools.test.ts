@@ -301,6 +301,15 @@ describe('inspectDanglingRefs', () => {
     });
   }
 
+  it('reports a ref named like an Object.prototype key as an ORPHANED_REF', () => {
+    const { findings, stats } = inspectDanglingRefs({
+      cache: { ROOT_QUERY: { __typename: 'Query', a: { __ref: 'constructor' } } },
+    });
+
+    expect(findings.some((f) => f.kind === 'ORPHANED_REF')).toBe(true);
+    expect(stats.danglingCount).toBe(1);
+  });
+
   it('counts what it walked', () => {
     const { stats } = inspectDanglingRefs({ cache: orphanedPointer.cache });
 
