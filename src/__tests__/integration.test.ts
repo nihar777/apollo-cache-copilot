@@ -111,6 +111,8 @@ describe('integration: CLI entry points', () => {
     expect(iconKinds).toEqual(expectedKinds);
   });
 
+  // CLI-spawning tests get 30s: on the Node 20 CI runner 8 spawns took 5137ms and 4 took 4209ms
+  // against the 5s default (main CI run 49272314045); Node 22 did the same work in 3084ms.
   it('inspect exits 0 on findings by default and 3 only with --fail-on-findings', () => {
     const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
     const dir = mkdtempSync(join(tmpdir(), 'apollo-copilot-'));
@@ -128,7 +130,7 @@ describe('integration: CLI entry points', () => {
     expect(run(dirty, '--fail-on-findings')).toBe(3);
     expect(run('--fail-on-findings', dirty)).toBe(3);
     rmSync(dir, { recursive: true });
-  });
+  }, 30_000);
 
   it('inspect --embedded-types skips listed MISSING_ID, reports the count, and rejects bad flags', () => {
     const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
@@ -159,7 +161,7 @@ describe('integration: CLI entry points', () => {
     // `--` (end of options) must keep working: it worked before this flag existed.
     expect(run('--json', '--').status).toBe(0);
     rmSync(dir, { recursive: true });
-  });
+  }, 30_000);
 
   it('inspect telemetry entities= matches the Entities: figure, not the findings count', () => {
     const bin = new URL('../../bin/apollo-copilot.js', import.meta.url).pathname;
