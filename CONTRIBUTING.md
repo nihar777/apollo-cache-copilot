@@ -168,6 +168,12 @@ npm version patch    # or minor / major
 git push && git push --tags
 ```
 
+`npm version` also runs `scripts/sync-server-json.mjs`, which copies the new version into
+`server.json` (MCP Registry metadata) and stages it, so the registry entry cannot drift from the
+npm package. Publishing to the registry itself (`mcp-publisher publish`) is a separate manual
+step after the npm release. The first registry publish must be version 1.5.1 or later: 1.5.0 is already
+on npm without `mcpName` (and without the `apollo-cache-copilot` bin), so the registry would reject it.
+
 Published with `--provenance`, so the npm registry carries a Sigstore
 attestation tying the artifact to the workflow run that built it.
 

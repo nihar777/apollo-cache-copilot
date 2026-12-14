@@ -1,6 +1,7 @@
 {
   "name": "apollo-cache-copilot",
   "version": "1.5.0",
+  "mcpName": "io.github.nihar777/apollo-cache-copilot",
   "description": "AI Copilot + MCP server for diagnosing Apollo InMemoryCache normalization defects in React Native.",
   "type": "module",
   "engines": {
@@ -20,7 +21,8 @@
   },
   "bin": {
     "apollo-copilot": "bin/apollo-copilot.js",
-    "apollo-copilot-mcp": "bin/apollo-copilot-mcp.js"
+    "apollo-copilot-mcp": "bin/apollo-copilot-mcp.js",
+    "apollo-cache-copilot": "bin/apollo-copilot.js"
   },
   "files": [
     "dist",
@@ -33,7 +35,8 @@
     "test": "vitest run",
     "eval": "tsx src/evals/runner.ts",
     "eval:trace": "tsx src/evals/trace_dashboard.ts",
-    "mcp": "node bin/apollo-copilot-mcp.js"
+    "mcp": "node bin/apollo-copilot-mcp.js",
+    "version": "node scripts/sync-server-json.mjs && git add server.json"
   },
   "keywords": [
     "apollo",
