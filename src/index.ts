@@ -129,6 +129,16 @@ export {
 export { inspectDanglingRefs } from './tools/inspectDanglingRefs.js';
 export { compareQueryToCache } from './tools/compareQueryToCache.js';
 export { patchCache } from './tools/patchCache.js';
+export {
+  guardPersistedCache,
+  createGuardedStorage,
+  type GuardMode,
+  type GuardAction,
+  type GuardPersistedCacheOptions,
+  type GuardPersistedCacheResult,
+  type GuardedStorageOptions,
+  type PersistStorage,
+} from './tools/guardPersistedCache.js';
 
 // ---------------------------------------------------------------------------
 // MCP server (factory + stdio runner)

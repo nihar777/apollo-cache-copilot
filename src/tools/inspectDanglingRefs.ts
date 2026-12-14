@@ -93,7 +93,7 @@ export function inspectDanglingRefs(input: unknown): InspectDanglingRefsOutput {
       if (target !== undefined) {
         refCount += 1;
         refs.push(target);
-        if (!(target in cache)) {
+        if (!Object.prototype.hasOwnProperty.call(cache, target)) {
           danglingCount += 1;
           findings.push({
             kind: 'ORPHANED_REF',
