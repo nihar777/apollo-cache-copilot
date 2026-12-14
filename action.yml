@@ -15,7 +15,7 @@ inputs:
     required: false
     default: apollo-cache-copilot@latest
   embedded-types:
-    description: Comma-separated __typename values that are intentionally un-keyed (passed to --embedded-types). Needs a package version whose CLI supports the flag; apollo-cache-copilot 1.5.0 does not and silently ignores it.
+    description: Comma-separated __typename values that are intentionally un-keyed (passed to --embedded-types). Needs apollo-cache-copilot 1.6.0 or later; 1.5.0 and earlier silently ignore the flag.
     required: false
     default: ''
 
