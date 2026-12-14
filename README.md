@@ -369,6 +369,10 @@ Starts the MCP server on stdio and blocks. Only useful when an MCP client owns
 the process — see below. `apollo-copilot-mcp` is a legacy alias for the same
 thing.
 
+The package-named bin `apollo-cache-copilot` is the same program as `apollo-copilot`, so a bare
+`npx apollo-cache-copilot` also starts this server (what MCP Registry clients run) and
+`npx apollo-cache-copilot inspect FILE` works too.
+
 > **stdout is the protocol channel.** The server writes nothing but JSON-RPC to
 > stdout; all diagnostics go to stderr. Never add a `console.log` to this path.
 

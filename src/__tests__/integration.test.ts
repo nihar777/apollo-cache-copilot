@@ -254,12 +254,15 @@ describe('integration: CLI entry points', () => {
     expect(existsSync(binPath)).toBe(true);
   });
 
-  it('package.json declares apollo-copilot and apollo-copilot-mcp bins', async () => {
+  it('package.json declares the apollo-copilot, apollo-copilot-mcp and package-named bins', async () => {
     const pkgPath = new URL('../../package.json', import.meta.url).pathname;
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'));
 
     expect(pkg.bin['apollo-copilot']).toBe('bin/apollo-copilot.js');
     expect(pkg.bin['apollo-copilot-mcp']).toBe('bin/apollo-copilot-mcp.js');
+    // A bin named after the package is what bare `npx apollo-cache-copilot` runs (MCP Registry clients do
+    // exactly that). It must be the dispatcher: bare = stdio server, `inspect FILE` = CLI, not an MCP-only file.
+    expect(pkg.bin[pkg.name]).toBe('bin/apollo-copilot.js');
   });
 
   it('package.json declares exports for ESM', async () => {
