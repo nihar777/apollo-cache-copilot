@@ -36,7 +36,7 @@
     "eval": "tsx src/evals/runner.ts",
     "eval:trace": "tsx src/evals/trace_dashboard.ts",
     "mcp": "node bin/apollo-copilot-mcp.js",
-    "version": "node scripts/sync-server-json.mjs && git add server.json"
+    "version": "node scripts/sync-server-json.mjs && git add server.json src/mcp/server.ts"
   },
   "keywords": [
     "apollo",

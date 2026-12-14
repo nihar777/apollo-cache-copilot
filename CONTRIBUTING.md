@@ -170,8 +170,11 @@ git push && git push --tags
 ```
 
 `npm version` also runs `scripts/sync-server-json.mjs`, which copies the new version into
-`server.json` (MCP Registry metadata) and stages it, so the registry entry cannot drift from the
-npm package. Publishing to the registry itself (`mcp-publisher publish`) is a separate manual
+`server.json` (MCP Registry metadata) and the `SERVER_VERSION` constant in `src/mcp/server.ts`,
+and stages both, so neither can drift from the npm package. It checks both targets before writing
+either and exits 1 if the `SERVER_VERSION` line is not in the expected form. Commit or stash other
+edits to `src/mcp/server.ts` first, since the release commit includes that file. Rebuild
+(`npm run build`) before running tests locally after a bump; the tests read `dist/`. Publishing to the registry itself (`mcp-publisher publish`) is a separate manual
 step after the npm release. The first registry publish must be version 1.5.1 or later: 1.5.0 is already
 on npm without `mcpName` (and without the `apollo-cache-copilot` bin), so the registry would reject it.
 
